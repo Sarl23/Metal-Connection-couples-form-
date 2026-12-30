@@ -15,6 +15,8 @@ export function getSafeNextPath(next: string | null | undefined): string | null 
   try {
     const parsed = new URL(next, BASE_ORIGIN);
     if (parsed.origin !== BASE_ORIGIN) return null;
+    // Normalisation can collapse "/a/..//host" into "//host", which resolves off-site.
+    if (parsed.pathname.startsWith("//")) return null;
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return null;
