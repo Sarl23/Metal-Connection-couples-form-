@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-brand: #922cf2;
+  --color-brand-deep: #6a17bd;
+  --color-brand-wash: #f4ebfe;
+  --color-ink: #1d1626;
+  --color-ink-soft: #5d5568;
+  --color-paper: #fbf8f4;
+  --color-rule: #e4dceb;
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center rounded-full px-6 py-3 text-sm font-medium transition-colors disabled:opacity-60;
+  }
+  .btn-solid {
+    @apply bg-brand text-white hover:bg-brand-deep;
+  }
+  .btn-ghost {
+    @apply border border-ink text-ink hover:border-brand hover:text-brand;
+  }
+  .field {
+    @apply w-full rounded-lg border border-rule bg-white px-3 py-2.5 text-sm outline-none focus:border-brand focus:ring-1 focus:ring-brand;
+  }
+}
