@@ -280,6 +280,16 @@ declare
   v_sub public.submissions;
   v_submitted integer;
 begin
+  -- Serialise both partners on the session row so the completion count below sees the
+  -- other partner's submission.
+  perform 1
+  from public.couple_sessions cs
+  where cs.id = (
+    select s.session_id from public.submissions s
+    where s.id = p_submission_id and s.respondent_id = auth.uid()
+  )
+  for update;
+
   select * into v_sub
   from public.submissions
   where id = p_submission_id and respondent_id = auth.uid()
@@ -363,6 +373,51 @@ begin
   return v_sub;
 end;
 $$;
+
+-- Answers are frozen once the submission is closed. The row lock makes a concurrent edit wait
+-- for submit_submission, so stored choices always match the recorded score. Admin and
+-- service-role writes (e.g. cascading deletes) are not restricted.
+create function public.guard_open_submission()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row record;
+  v_status public.submission_status;
+begin
+  if auth.uid() is null or public.is_admin() then
+    return coalesce(new, old);
+  end if;
+
+  v_row := coalesce(new, old);
+  if tg_table_name = 'answers' then
+    select s.status into v_status
+    from public.submissions s
+    where s.id = v_row.submission_id
+    for share;
+  else
+    select s.status into v_status
+    from public.submissions s
+    where s.id = (select a.submission_id from public.answers a where a.id = v_row.answer_id)
+    for share;
+  end if;
+
+  if v_status = 'submitted' then
+    raise exception 'submission_closed';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+create trigger answers_guard_open_submission
+  before insert or update or delete on public.answers
+  for each row execute function public.guard_open_submission();
+
+create trigger answer_options_guard_open_submission
+  before insert or update or delete on public.answer_options
+  for each row execute function public.guard_open_submission();
 
 -- Highest score a respondent can reach on a form.
 create function public.form_max_score(p_form_id uuid)
