@@ -290,6 +290,14 @@ begin
   )
   for update;
 
+  -- Answers are locked before the submission, the same order guard_open_submission uses
+  -- for an edit, so a concurrent edit waits instead of deadlocking.
+  perform 1
+  from public.answers a
+  join public.submissions s on s.id = a.submission_id
+  where s.id = p_submission_id and s.respondent_id = auth.uid()
+  for no key update of a;
+
   select * into v_sub
   from public.submissions
   where id = p_submission_id and respondent_id = auth.uid()
